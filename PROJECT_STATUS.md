@@ -41,7 +41,7 @@ Cadrage complet : document « MyWatchlog : Cadrage du projet » (artifact Claude
 | 9 | Collections (listes personnalisées : créer, renommer, supprimer, grouper films et séries) | Terminée (2026-10-30) : 9.1 migration 006, 9.2 couche données, 9.3 onglet Collections, 9.4 détail, 9.5 section de la fiche. Voir [docs/phase-9-listes.md](docs/phase-9-listes.md) |
 | 10 | Suggestions par collection (recommandations calculées à partir des titres d'une collection) | Terminée (2026-10-30) : 10.1 logique pure, 10.2 section Suggestions, « Voir plus » (D-52), 10.3 ajout à la collection / à Ma liste. Voir [docs/phase-10-suggestions.md](docs/phase-10-suggestions.md) |
 | 11 | Recherche par description (retrouver un titre à partir du contexte, via Gemini gratuit puis TMDB) | En test (2026-11-06) : 11.1 action serveur `describe`, 11.2 interface, 11.3 délai de 3 s livrés sur la branche `feat/phase-11-describe` ; test en production par l'utilisateur après fusion, puis 11.4 clôture. Voir [docs/phase-11-recherche-description.md](docs/phase-11-recherche-description.md) |
-| 12 | « Aussi par le réalisateur / le créateur » sur la fiche d'un film ou d'une série | Cadrée (2026-12-20), en attente du feu vert pour 12.1. Voir [docs/phase-12-aussi-par.md](docs/phase-12-aussi-par.md) |
+| 12 | « Aussi par le réalisateur / le créateur » sur la fiche d'un film ou d'une série | En cours (2026-12-20) : 12.1 API livré, 12.2 interface à faire. Voir [docs/phase-12-aussi-par.md](docs/phase-12-aussi-par.md) |
 
 ## Checklist phase 0
 

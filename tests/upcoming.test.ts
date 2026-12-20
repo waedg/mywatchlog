@@ -34,6 +34,7 @@ const details = (over: Partial<TitleDetails>): TitleDetails => ({
   releaseDate: null,
   nextEpisode: null,
   cast: [],
+  makers: [],
   ...over,
 })
 

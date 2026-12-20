@@ -7,6 +7,8 @@ import {
   mapGenres,
   mapList,
   mapListItem,
+  mapMakers,
+  mapMakerWorks,
   mapNextEpisode,
   mapProviderCatalog,
   mapPerson,
@@ -390,5 +392,90 @@ describe('mapProviderCatalog', () => {
     })
     expect(result.region).toBe('FR')
     expect(result.providers.map((p) => p.id)).toEqual([1, 4, 2])
+  })
+})
+
+describe('mapMakers (réalisateurs et créateurs)', () => {
+  const crew = [
+    { id: 1, name: ' Lana ', job: 'Director' },
+    { id: 2, name: 'Monteur', job: 'Editor' },
+    { id: 1, name: 'Lana', job: 'Director' },
+    { id: 3, name: 'Lilly', job: 'Director' },
+    { id: 4, name: 'Troisième', job: 'Director' },
+    { name: 'Sans id', job: 'Director' },
+  ]
+  it('film : retient les postes « Director », sans doublon, 2 au maximum', () => {
+    expect(mapMakers('movie', { credits: { crew } })).toEqual([
+      { id: 1, name: 'Lana' },
+      { id: 3, name: 'Lilly' },
+    ])
+  })
+  it('série : utilise created_by et ignore les postes du générique', () => {
+    expect(mapMakers('tv', { created_by: [{ id: 9, name: 'Vince' }, { id: 9, name: 'Vince' }, { id: 5, name: '  ' }], credits: { crew } })).toEqual([
+      { id: 9, name: 'Vince' },
+    ])
+  })
+  it('renvoie une liste vide sans données', () => {
+    expect(mapMakers('movie', {})).toEqual([])
+    expect(mapMakers('tv', {})).toEqual([])
+  })
+  it('mapDetails expose les makers', () => {
+    const details = mapDetails('movie', { id: 5, title: 'F', credits: { crew: [{ id: 1, name: 'Lana', job: 'Director' }] } })
+    expect(details.makers).toEqual([{ id: 1, name: 'Lana' }])
+  })
+})
+
+describe('mapMakerWorks', () => {
+  const film = (id: number, date: string | null, over: Record<string, unknown> = {}) => ({
+    id,
+    media_type: 'movie',
+    job: 'Director',
+    title: `Film ${id}`,
+    release_date: date,
+    poster_path: `/p${id}.jpg`,
+    vote_average: 7.26,
+    ...over,
+  })
+  it('film : garde les postes « Director », exclut le titre courant, sans doublon ni sans affiche', () => {
+    const works = mapMakerWorks(
+      'movie',
+      [
+        film(1, '2001-01-01'),
+        film(2, '2010-01-01'),
+        film(2, '2010-01-01'),
+        film(3, '2015-01-01', { job: 'Producer' }),
+        film(4, '2020-01-01', { poster_path: null }),
+        film(5, '2005-01-01', { media_type: 'tv' }),
+        film(6, '2022-01-01'),
+      ],
+      6,
+    )
+    expect(works.map((work) => work.id)).toEqual([2, 1])
+    expect(works[0]).toMatchObject({ type: 'movie', title: 'Film 2', year: 2010, voteAverage: 7.3 })
+  })
+  it('trie du plus récent au plus ancien, titres annoncés sans date en tête', () => {
+    const works = mapMakerWorks('movie', [film(1, '2001-05-01'), film(2, null), film(3, '2019-02-01')])
+    expect(works.map((work) => work.id)).toEqual([2, 3, 1])
+  })
+  it('plafonne à 12 titres', () => {
+    const crew = Array.from({ length: 20 }, (_, i) => film(i + 1, `20${String(i).padStart(2, '0')}-01-01`))
+    expect(mapMakerWorks('movie', crew)).toHaveLength(12)
+  })
+  it('série : retient le poste « Creator » des séries uniquement', () => {
+    const show = (id: number, over: Record<string, unknown> = {}) => ({
+      id,
+      media_type: 'tv',
+      job: 'Creator',
+      name: `Série ${id}`,
+      first_air_date: '2012-01-01',
+      poster_path: `/s${id}.jpg`,
+      ...over,
+    })
+    const works = mapMakerWorks('tv', [show(1), show(2, { job: 'Executive Producer' }), show(3, { media_type: 'movie' }), show(4, { first_air_date: '2018-03-03' })], 1)
+    expect(works.map((work) => work.id)).toEqual([4])
+    expect(works[0]).toMatchObject({ type: 'tv', title: 'Série 4', year: 2018 })
+  })
+  it('renvoie une liste vide sans crédits', () => {
+    expect(mapMakerWorks('movie', undefined)).toEqual([])
   })
 })

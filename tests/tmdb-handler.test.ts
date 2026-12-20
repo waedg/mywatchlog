@@ -130,3 +130,49 @@ describe('api/tmdb — watchProviders', () => {
     expect(url.searchParams.get('watch_region')).toBe('FR')
   })
 })
+
+describe('api/tmdb — makerWorks (phase 12)', () => {
+  beforeEach(() => {
+    vi.stubEnv('TMDB_READ_TOKEN', 'tmdb')
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://supabase.test')
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon')
+  })
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+  })
+
+  it('renvoie les autres films du réalisateur avec un cache navigateur privé', async () => {
+    const fetchMock = mockFetch(() =>
+      Response.json({
+        cast: [{ id: 99, media_type: 'movie', title: 'Rôle', release_date: '2000-01-01', poster_path: '/a.jpg' }],
+        crew: [
+          { id: 10, media_type: 'movie', job: 'Director', title: 'Autre film', release_date: '2012-06-01', poster_path: '/b.jpg' },
+          { id: 11, media_type: 'movie', job: 'Director', title: 'Film courant', release_date: '2020-06-01', poster_path: '/c.jpg' },
+        ],
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const response = await call('action=makerWorks&type=movie&id=525&exclude=11')
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Cache-Control')).toBe('private, max-age=3600')
+    const body = (await response.json()) as { works: { id: number; title: string }[] }
+    expect(body.works.map((work) => work.id)).toEqual([10])
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes('/person/525/combined_credits'))).toBe(true)
+  })
+
+  it('valide les paramètres avant tout appel TMDB', async () => {
+    const fetchMock = mockFetch(() => Response.json({ crew: [] }))
+    vi.stubGlobal('fetch', fetchMock)
+    for (const query of ['type=anime&id=1', 'type=movie&id=abc', 'type=movie&id=0', 'type=movie&id=1&exclude=x', 'id=1']) {
+      expect((await call(`action=makerWorks&${query}`)).status, query).toBe(400)
+    }
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes('api.themoviedb.org'))).toBe(false)
+    expect((await call('action=makerWorks&type=tv&id=1')).status).toBe(200)
+  })
+
+  it('404 TMDB : not_found', async () => {
+    vi.stubGlobal('fetch', mockFetch(() => new Response('{}', { status: 404 })))
+    expect((await call('action=makerWorks&type=movie&id=1')).status).toBe(404)
+  })
+})

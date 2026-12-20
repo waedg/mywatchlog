@@ -4,6 +4,7 @@ import type {
   ForYouResponse,
   GenresResponse,
   ListResponse,
+  MakerWorksResponse,
   MediaType,
   PersonDetails,
   ProviderListResponse,
@@ -91,4 +92,9 @@ export function getForYou(sources: { id: number; type: MediaType }[], signal?: A
 
 export function getWatchProviders(type: MediaType, region: string, signal?: AbortSignal): Promise<ProviderListResponse> {
   return tmdbRequest<ProviderListResponse>({ action: 'watchProviders', type, region }, signal)
+}
+
+/** Autres films d'un réalisateur (`type` movie) ou autres séries d'un créateur (`type` tv) ; `excludeId` : le titre de la fiche. */
+export function getMakerWorks(type: MediaType, personId: number, excludeId: number, signal?: AbortSignal): Promise<MakerWorksResponse> {
+  return tmdbRequest<MakerWorksResponse>({ action: 'makerWorks', type, id: String(personId), exclude: String(excludeId) }, signal)
 }

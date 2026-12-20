@@ -5,6 +5,7 @@
 
 import type {
   CastMember,
+  Maker,
   DescribeCandidate,
   DiscoverSort,
   EpisodeInfo,
@@ -48,7 +49,8 @@ interface TmdbItem {
   seasons?: TmdbSeason[]
   season_number?: number
   episodes?: TmdbEpisode[]
-  credits?: { cast?: TmdbCast[] }
+  credits?: { cast?: TmdbCast[]; crew?: TmdbCrew[] }
+  created_by?: { id?: number; name?: string }[]
   next_episode_to_air?: TmdbEpisode | null
   // personnes
   biography?: string | null
@@ -67,6 +69,12 @@ interface TmdbCast {
   order?: number
 }
 
+interface TmdbCrew {
+  id?: number
+  name?: string
+  job?: string
+}
+
 interface TmdbCredit {
   id?: number
   media_type?: string
@@ -78,6 +86,7 @@ interface TmdbCredit {
   first_air_date?: string | null
   poster_path?: string | null
   character?: string
+  job?: string
   genre_ids?: number[]
 }
 
@@ -170,6 +179,7 @@ export function mapDetails(
     releaseDate: (type === 'movie' ? primary.release_date : primary.first_air_date) || null,
     nextEpisode: type === 'tv' ? mapNextEpisode(primary.next_episode_to_air) : null,
     cast: mapCast(primary.credits?.cast),
+    makers: mapMakers(type, primary),
   }
 }
 
@@ -186,6 +196,46 @@ export function mapCast(cast?: TmdbCast[]): CastMember[] {
       character: member.character?.trim() ?? '',
       profilePath: member.profile_path ?? null,
     }))
+}
+
+const MAKERS_LIMIT = 2
+
+/** Réalisateurs d'un film (poste « Director » du générique) ou créateurs d'une série (`created_by`), 2 au maximum. */
+export function mapMakers(type: MediaType, item: TmdbItem): Maker[] {
+  const people: { id?: number; name?: string }[] =
+    type === 'movie' ? (item.credits?.crew ?? []).filter((member) => member.job === 'Director') : (item.created_by ?? [])
+  const seen = new Set<number>()
+  const makers: Maker[] = []
+  for (const person of people) {
+    if (!Number.isInteger(person.id) || !person.name?.trim() || seen.has(person.id as number)) continue
+    seen.add(person.id as number)
+    makers.push({ id: person.id as number, name: person.name.trim() })
+  }
+  return makers.slice(0, MAKERS_LIMIT)
+}
+
+const MAKER_WORKS_LIMIT = 12
+const MAKER_JOB: Record<MediaType, string> = { movie: 'Director', tv: 'Creator' }
+
+/**
+ * Autres titres d'un réalisateur (films, poste « Director ») ou d'un créateur (séries, poste « Creator »),
+ * à partir des crédits d'équipe d'une personne : titre courant exclu, sans doublon, avec affiche,
+ * du plus récent au plus ancien (les titres annoncés sans date en tête), 12 au maximum.
+ */
+export function mapMakerWorks(type: MediaType, crew: TmdbCredit[] | undefined, excludeId?: number): ListResult[] {
+  const seen = new Set<number>()
+  const works: { work: ListResult; date: string | null }[] = []
+  for (const credit of crew ?? []) {
+    if (credit.media_type !== type || credit.job !== MAKER_JOB[type]) continue
+    if (!Number.isInteger(credit.id) || credit.id === excludeId || seen.has(credit.id as number)) continue
+    if (!credit.poster_path) continue
+    const work = mapListItem(credit, type)
+    if (!work) continue
+    seen.add(credit.id as number)
+    works.push({ work, date: (type === 'movie' ? credit.release_date : credit.first_air_date) || null })
+  }
+  works.sort((a, b) => (b.date ?? '9999').localeCompare(a.date ?? '9999'))
+  return works.slice(0, MAKER_WORKS_LIMIT).map((entry) => entry.work)
 }
 
 export function mapNextEpisode(episode?: TmdbEpisode | null): NextEpisode | null {
@@ -784,6 +834,19 @@ export default {
         return json(mapDetails(type, primary, fallback))
       }
 
+      if (action === 'makerWorks') {
+        const type = params.get('type')
+        const id = Number(params.get('id'))
+        const excludeParam = params.get('exclude')
+        const exclude = excludeParam === null ? undefined : Number(excludeParam)
+        if (type !== 'movie' && type !== 'tv') return json({ error: 'bad_request', detail: 'type (movie ou tv)' }, 400)
+        if (!Number.isInteger(id) || id < 1) return json({ error: 'bad_request', detail: 'id (entier positif)' }, 400)
+        if (exclude !== undefined && (!Number.isInteger(exclude) || exclude < 1)) return json({ error: 'bad_request', detail: 'exclude (entier positif)' }, 400)
+
+        const data = (await tmdbGet(`/person/${id}/combined_credits`, { language: LANG_PRIMARY })) as { crew?: TmdbCredit[] }
+        return json({ works: mapMakerWorks(type, data.crew, exclude) }, 200, LISTS_CACHE)
+      }
+
       if (action === 'season') {
         const id = Number(params.get('id'))
         const season = Number(params.get('season'))
@@ -978,7 +1041,7 @@ export default {
         return json(mapPerson(primary, fallback))
       }
 
-      return json({ error: 'bad_request', detail: 'action (search, details, season, providers, person, trending, popular, genres, watchProviders, discover, forYou ou describe)' }, 400)
+      return json({ error: 'bad_request', detail: 'action (search, details, season, providers, person, makerWorks, trending, popular, genres, watchProviders, discover, forYou ou describe)' }, 400)
     } catch (error) {
       if (error instanceof TmdbError) {
         if (error.status === 404) return json({ error: 'not_found' }, 404)

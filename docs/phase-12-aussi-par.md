@@ -1,6 +1,6 @@
 # Phase 12 — « Aussi par le réalisateur / le créateur » (cadrage)
 
-Statut : **cadrée le 2026-12-20, en attente du feu vert pour 12.1**. Décisions : section 6 (D-54). La phase 11 (recherche par description) reste en test chez l'utilisateur (11.4) ; elle ne bloque pas cette phase, qui touche d'autres fichiers (`details`, fiche, nouvelle action).
+Statut : **en cours** (2026-12-20) : 12.1 (API) livré, 12.2 (interface) à faire. Décisions : section 6 (D-54). La phase 11 (recherche par description) reste en test chez l'utilisateur (11.4) ; elle ne bloque pas cette phase, qui touche d'autres fichiers (`details`, fiche, nouvelle action).
 
 ## 1. Objectif
 
@@ -22,15 +22,14 @@ Contrat envisagé :
 // shared/tmdb-types.ts
 interface TitleDetails { /* … */ makers: { id: number; name: string }[] } // réalisateurs (film) ou créateurs (série)
 interface MakerWorksResponse {
-  maker: { id: number; name: string }
-  works: ListResult[]   // films pour un réalisateur, séries pour un créateur
+  works: ListResult[]   // films pour un réalisateur, séries pour un créateur (le nom vient de `makers`)
 }
 
 // src/lib/api.ts
-getMakerWorks(type: MediaType, personId: number, excludeId: number): Promise<MakerWorksResponse>
+getMakerWorks(type: MediaType, personId: number, excludeId: number, signal?: AbortSignal): Promise<MakerWorksResponse>
 ```
 
-Action serveur `makerWorks` (`type`, `id` de la personne, `exclude`) avec le cache `private, max-age=3600` (D-42). Aucune migration SQL.
+Action serveur `makerWorks` (`type`, `id` de la personne, `exclude` : titre de la fiche, facultatif ; appel TMDB `/person/{id}/combined_credits`) avec le cache `private, max-age=3600` (D-42). Aucune migration SQL.
 
 ## 3. Règles
 
@@ -73,3 +72,12 @@ Un bloc à la fois, validation de l'utilisateur entre chaque bloc.
 | 5 | Actions sur les cartes | Pastille de statut seulement |
 | 6 | Documentaires et courts métrages | Pas de filtre |
 | 7 | Hors connexion | Section masquée avec un message (hypothèse : recommandation non contredite) |
+
+## 7. Réalisation
+
+### 12.1 — API (2026-12-20)
+
+- `api/tmdb.ts` : `mapMakers` (film : crédits d'équipe `Director` ; série : `created_by` ; 2 au maximum, sans doublon), champ `makers` dans `mapDetails`, `mapMakerWorks` (poste `Director` pour les films, `Creator` pour les séries ; titre courant exclu, sans doublon, avec affiche, du plus récent au plus ancien, titres sans date en tête, 12 au maximum), action `makerWorks` (cache `private, max-age=3600`).
+- `shared/tmdb-types.ts` : `Maker`, `TitleDetails.makers`, `MakerWorksResponse`. `src/lib/api.ts` : `getMakerWorks`.
+- Tests : 13 nouveaux (213 au total), dont validation des paramètres sans appel TMDB et 404.
+- **À vérifier en production (12.2) :** le poste `Creator` des séries dans `combined_credits` n'a pas pu être contrôlé sur une vraie réponse TMDB depuis la session. Si une série connue (créateur identifié) n'affiche aucune autre série, le repli prévu en section 5 sera étudié.

@@ -49,6 +49,13 @@ export interface TitleDetails {
   nextEpisode: NextEpisode | null
   /** Premiers rôles, dans l'ordre du générique. */
   cast: CastMember[]
+  /** Réalisateurs (film) ou créateurs (série), 2 au maximum. */
+  makers: Maker[]
+}
+
+export interface Maker {
+  id: number
+  name: string
 }
 
 export interface NextEpisode {
@@ -178,4 +185,11 @@ export interface DiscoverFilters {
   region?: string
   sort?: DiscoverSort
   page?: number
+}
+
+// ---------- Phase 12 : « Aussi par le réalisateur / le créateur » ----------
+
+/** Autres films du réalisateur (type « movie ») ou autres séries du créateur (type « tv »), 12 au maximum. */
+export interface MakerWorksResponse {
+  works: ListResult[]
 }
