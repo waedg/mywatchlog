@@ -8,6 +8,7 @@ import FullScreenLoader from '@/components/layout/FullScreenLoader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import Cast from '@/features/credits/Cast'
+import MakerWorks from '@/features/credits/MakerWorks'
 import Providers from '@/features/providers/Providers'
 import TitleCollections from '@/features/lists/TitleCollections'
 import CopyToggle from '@/features/library/CopyToggle'
@@ -174,6 +175,8 @@ function TitleDetail({ type, id }: { type: MediaType; id: number }) {
               <Cast cast={details.data.cast} />
             </div>
           )}
+
+          <MakerWorks type={type} id={id} makers={details.data.makers ?? []} />
         </div>
       )}
     </section>

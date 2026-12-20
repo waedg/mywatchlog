@@ -1,6 +1,6 @@
 # Phase 12 — « Aussi par le réalisateur / le créateur » (cadrage)
 
-Statut : **en cours** (2026-12-20) : 12.1 (API) livré, 12.2 (interface) à faire. Décisions : section 6 (D-54). La phase 11 (recherche par description) reste en test chez l'utilisateur (11.4) ; elle ne bloque pas cette phase, qui touche d'autres fichiers (`details`, fiche, nouvelle action).
+Statut : **en cours** (2026-12-20) : 12.1 (API) et 12.2 (interface) livrés, 12.3 (clôture) après ton test. Décisions : section 6 (D-54). La phase 11 (recherche par description) reste en test chez l'utilisateur (11.4) ; elle ne bloque pas cette phase, qui touche d'autres fichiers (`details`, fiche, nouvelle action).
 
 ## 1. Objectif
 
@@ -81,3 +81,10 @@ Un bloc à la fois, validation de l'utilisateur entre chaque bloc.
 - `shared/tmdb-types.ts` : `Maker`, `TitleDetails.makers`, `MakerWorksResponse`. `src/lib/api.ts` : `getMakerWorks`.
 - Tests : 13 nouveaux (213 au total), dont validation des paramètres sans appel TMDB et 404.
 - **À vérifier en production (12.2) :** le poste `Creator` des séries dans `combined_credits` n'a pas pu être contrôlé sur une vraie réponse TMDB depuis la session. Si une série connue (créateur identifié) n'affiche aucune autre série, le repli prévu en section 5 sera étudié.
+
+### 12.2 — Interface (2026-12-20)
+
+- `src/features/credits/MakerWorks.tsx` : une section par personne (2 au maximum) sous le casting de la fiche, pour un film (« Aussi par le réalisateur ») comme pour une série (« Aussi par le créateur »), avec le nom de la personne et le lien « Voir tout » vers `/person/:id`.
+- Cartes `PosterCard` en grille de 3 à 6 colonnes, pastille de statut de Ma liste (« À regarder », « En cours », « Vu », « Abandonné ») sous les titres présents dans Ma liste ; pas d'ajout depuis la carte.
+- États : squelettes, erreur avec « Réessayer », message hors connexion, section absente (sans trou dans la page) si la personne n'a pas d'autre titre avec affiche.
+- Résultat mis en cache 24 h côté client, clé (type, personne, titre de la fiche). Une fiche déjà en cache sans `makers` (ancienne réponse) n'affiche simplement pas la section.
